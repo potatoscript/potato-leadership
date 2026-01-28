@@ -13,3 +13,8 @@ UI → VM → Service → Repository → DB
 
 ## Alternatives rejected
 - Direct DB access from UI
+
+---
+```
+ADR = Architecture Decision Record
+```
