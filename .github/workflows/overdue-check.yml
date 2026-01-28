@@ -15,7 +15,7 @@ jobs:
         with:
           github-token: ${{ secrets.PROJECT_TOKEN }}
           script: |
-            const PROJECT_ID = "PVT_xxxxxxxxxxxxxxxxx"; // <-- REQUIRED
+            const PROJECT_ID = "PVT_kwDODDmwFs4BNqQF"; // <-- REQUIRED
 
             const today = new Date().toISOString().split('T')[0];
 
