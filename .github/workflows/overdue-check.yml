@@ -3,7 +3,7 @@ name: Overdue Issue Checker
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 0 * * *' # daily
+    - cron: '0 0 * * *' # daily UTC
 
 jobs:
   check-overdue:
@@ -15,17 +15,15 @@ jobs:
         with:
           github-token: ${{ secrets.PROJECT_TOKEN }}
           script: |
-            const PROJECT_ID = "PVT_kwDODDmwFs4BNqQF"; // <-- REQUIRED
-
-            const today = new Date().toISOString().split('T')[0];
+            const PROJECT_ID = "PVT_kwDODDmwFs4BNqQF";
+            const TODAY = new Date().toISOString().split("T")[0];
 
             const query = `
-            query($projectId: ID!) {
+            query ($projectId: ID!) {
               node(id: $projectId) {
                 ... on ProjectV2 {
                   items(first: 100) {
                     nodes {
-                      id
                       content {
                         ... on Issue {
                           number
@@ -38,13 +36,24 @@ jobs:
                       }
                       fieldValues(first: 20) {
                         nodes {
+                          __typename
+
                           ... on ProjectV2ItemFieldDateValue {
                             date
-                            field { name }
+                            field {
+                              ... on ProjectV2Field {
+                                name
+                              }
+                            }
                           }
+
                           ... on ProjectV2ItemFieldSingleSelectValue {
                             name
-                            field { name }
+                            field {
+                              ... on ProjectV2SingleSelectField {
+                                name
+                              }
+                            }
                           }
                         }
                       }
@@ -55,7 +64,7 @@ jobs:
             }`;
 
             const result = await github.graphql(query, {
-              projectId: PROJECT_ID
+              projectId: PROJECT_ID,
             });
 
             const items = result.node.items.nodes;
@@ -66,20 +75,39 @@ jobs:
               let endDate = null;
               let status = null;
 
-              for (const field of item.fieldValues.nodes) {
-                if (field.field.name === "End Date") endDate = field.date;
-                if (field.field.name === "Status") status = field.name;
+              for (const fv of item.fieldValues.nodes) {
+                if (fv.field?.name === "End Date") {
+                  endDate = fv.date;
+                }
+                if (fv.field?.name === "Status") {
+                  status = fv.name;
+                }
               }
 
               if (!endDate || !status) continue;
               if (status === "Done") continue;
+              if (endDate >= TODAY) continue;
 
-              if (endDate < today) {
-                await github.rest.issues.createComment({
-                  owner: item.content.repository.owner.login,
-                  repo: item.content.repository.name,
-                  issue_number: item.content.number,
-                  body: "⚠️ **This issue is overdue.** Please update the status or End Date."
-                });
-              }
+              const { owner, name } = item.content.repository;
+              const issue_number = item.content.number;
+
+              // 🔒 Prevent duplicate comments
+              const comments = await github.rest.issues.listComments({
+                owner: owner.login,
+                repo: name,
+                issue_number,
+              });
+
+              const alreadyWarned = comments.data.some(c =>
+                c.body.includes("This issue is overdue")
+              );
+
+              if (alreadyWarned) continue;
+
+              await github.rest.issues.createComment({
+                owner: owner.login,
+                repo: name,
+                issue_number,
+                body: "⚠️ **This issue is overdue.** Please update the Status or End Date.",
+              });
             }
