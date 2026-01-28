@@ -1,0 +1,17 @@
+name: Feature
+description: New functionality
+title: "[Feature] "
+labels: ["feature"]
+body:
+  - type: textarea
+    attributes:
+      label: Goal
+  - type: textarea
+    attributes:
+      label: Scope
+  - type: textarea
+    attributes:
+      label: Out of scope
+  - type: textarea
+    attributes:
+      label: Acceptance criteria
