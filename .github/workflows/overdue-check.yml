@@ -10,33 +10,95 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Check overdue issues
+      - name: Check overdue issues (Projects v2)
         uses: actions/github-script@v7
         with:
           github-token: ${{ secrets.PROJECT_TOKEN }}
           script: |
-            const today = new Date().toISOString().split('T')[0];
+            // ===== CONFIG =====
+            const org = "potatorepo";      // your org
+            const projectNumber = 2;       // https://github.com/orgs/potatorepo/projects/2
+            const DONE_STATUS = "Done";    // change if your status name is different
 
-            const issues = await github.paginate(
-              github.rest.search.issuesAndPullRequests,
-              {
-                q: 'is:issue is:open'
-              }
-            );
+            const today = new Date().toISOString().split("T")[0];
+            console.log("Today:", today);
 
-            for (const issue of issues) {
-              const projectItems = issue.projectItems || [];
-              for (const item of projectItems) {
-                const endDate = item.fieldValues?.find(f => f.field?.name === 'End Date')?.date;
-                const status = item.fieldValues?.find(f => f.field?.name === 'Status')?.name;
-
-                if (endDate && endDate < today && status !== 'Done') {
-                  await github.rest.issues.createComment({
-                    owner: context.repo.owner,
-                    repo: context.repo.repo,
-                    issue_number: issue.number,
-                    body: '⚠️ **This issue is overdue.** Please update status or schedule.'
-                  });
+            // ===== GRAPHQL QUERY =====
+            const query = `
+              query($org: String!, $number: Int!) {
+                organization(login: $org) {
+                  projectV2(number: $number) {
+                    title
+                    items(first: 50) {
+                      nodes {
+                        content {
+                          ... on Issue {
+                            number
+                            title
+                          }
+                        }
+                        fieldValues(first: 20) {
+                          nodes {
+                            ... on ProjectV2ItemFieldDateValue {
+                              field {
+                                name
+                              }
+                              date
+                            }
+                            ... on ProjectV2ItemFieldSingleSelectValue {
+                              field {
+                                name
+                              }
+                              name
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
+              }
+            `;
+
+            const result = await github.graphql(query, {
+              org,
+              number: projectNumber
+            });
+
+            const project = result.organization.projectV2;
+            console.log("Project:", project.title);
+
+            const items = project.items.nodes;
+            console.log("Items found:", items.length);
+
+            // ===== PROCESS ITEMS =====
+            for (const item of items) {
+              if (!item.content) continue; // skip drafts
+
+              const issue = item.content;
+
+              let endDate = null;
+              let status = null;
+
+              for (const field of item.fieldValues.nodes) {
+                if (field.field?.name === "End Date") {
+                  endDate = field.date;
+                }
+                if (field.field?.name === "Status") {
+                  status = field.name;
+                }
+              }
+
+              if (!endDate || !status) continue;
+
+              if (endDate < today && status !== DONE_STATUS) {
+                console.log(`Overdue detected: #${issue.number} ${issue.title}`);
+
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issue.number,
+                  body: "⚠️ **This issue is overdue.** Please update status or schedule."
+                });
               }
             }
