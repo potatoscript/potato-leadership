@@ -25,4 +25,8 @@
 - SQLite (temp_cad.db)
 
 ---
-Now everyone knows where code belongs.
+```
+ Now everyone knows where code belongs.
+
+ If a class does not fit this mapping, it does not get merged.
+```
