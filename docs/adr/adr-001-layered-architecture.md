@@ -1,18 +1,29 @@
 # ADR-001: Layered Architecture
 
+## Status
+Accepted
+
 ## Context
-We need clear separation for long-term maintainability.
+The CAD system will grow in size and contributors.
+Direct DB access from UI and ViewModel increases
+maintenance cost and risk.
 
 ## Decision
-We adopt strict layered architecture:
-UI → VM → Service → Repository → DB
+We adopt a strict layered architecture:
+
+UI → ViewModel → Service → Geometry → Repository → DB
+
+Direct access across layers is prohibited.
 
 ## Consequences
-- Easier testing
-- Slower initial development
+- Clear responsibility boundaries
+- Easier testing and refactoring
+- Slightly slower initial development
 
-## Alternatives rejected
-- Direct DB access from UI
+## Alternatives considered
+- Allow ViewModel to access DB directly (rejected)
+- Use active record pattern (rejected)
+
 
 ---
 ```
