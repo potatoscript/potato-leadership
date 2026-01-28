@@ -15,5 +15,5 @@ Internal CAD system for 2D/3D modeling and structural components.
 - All architectural decisions documented
 
 ## Documentation Policy
-GitHub `/docs` is the single source of truth.
-Google Drive documents are explanatory only.
+- GitHub `/docs` is the single source of truth.
+- Google Drive documents are explanatory only.
