@@ -113,14 +113,15 @@ jobs:
                   body: `⚠️ **This issue is overdue by ${diffDays} days.**`,
                 });
                 await github.graphql(`
-                  mutation ($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
+                  mutation ($projectId: ID!, $itemId: ID!, $fieldId: ID!, $value: Float!) {
                     updateProjectV2ItemFieldValue(
-                      input: { projectId: $projectId, itemId: $itemId, fieldId: $fieldId, value: { singleSelectOptionId: $optionId } }
+                      input: { projectId: $projectId, itemId: $itemId, fieldId: $fieldId, value: { number: $value } }
                     ) { projectV2Item { id } }
                   }`, {
                   projectId: PROJECT_ID,
                   itemId: item.id,
                   fieldId: SCHEDULE_STATUS_FIELD_ID,
+                  value: parseFloat(diffDays),
                   optionId: OVERDUE_OPTION_ID
                 });
                 // Update Days Overdue number field
