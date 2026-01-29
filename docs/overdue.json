@@ -1,6 +1,25 @@
 {
-  "overdueCount": 0,
-  "urgentCount": 0,
-  "topOverdue": [],
-  "generatedAt": "2026-01-29T07:14:45.417Z"
+  "overdueCount": 3,
+  "urgentCount": 1,
+  "topOverdue": [
+    {
+      "repo": "potatorepo/leader-system",
+      "number": 2,
+      "title": "[Feature] Setup Repository base",
+      "daysOverdue": 2
+    },
+    {
+      "repo": "potatorepo/leader-system",
+      "number": 11,
+      "title": "[TechDebt] Add geometry unit tests",
+      "daysOverdue": 1
+    },
+    {
+      "repo": "potatorepo/leader-system",
+      "number": 12,
+      "title": "[TechDebt] CI pipeline setup",
+      "daysOverdue": 1
+    }
+  ],
+  "generatedAt": "2026-01-29T07:19:44.182Z"
 }
