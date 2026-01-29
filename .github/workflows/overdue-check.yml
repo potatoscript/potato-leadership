@@ -17,42 +17,28 @@ jobs:
           script: |
             core.info("⏰ Workflow started at " + new Date().toISOString());
 
-            // --- Configuration ---
             const PROJECT_ID = "PVT_kwDODDmwFs4BNqQF";
-            const SCHEDULE_STATUS_FIELD_ID = "PVTSSF_lADODDmwFs4BNqQFzg8l9Rc"; // Single-select: Schedule
-            const DAYS_OVERDUE_FIELD_ID = "PVTF_lADODDmwFs4BNqQFxxx";          // Number: Days Overdue
-            const OVERDUE_OPTION_ID = "582af165"; // Single-select: Overdue
-            const URGENT_OPTION_ID = "256cf4d4";  // Single-select: Urgent
-            const ON_TRACK_OPTION_ID = "02d92cdc"; // Single-select: On Track
+            const SCHEDULE_STATUS_FIELD_ID = "PVTSSF_lADODDmwFs4BNqQFzg8l9Rc"; // Status
+            const DAYS_OVERDUE_FIELD_ID = "PVTF_lADODDmwFs4BNqQFxxx";          // Number field
+            const OVERDUE_OPTION_ID = "582af165"; // Overdue
+            const URGENT_OPTION_ID = "256cf4d4";  // Urgent
+            const ON_TRACK_OPTION_ID = "02d92cdc"; // On Track
             const TODAY = new Date().toISOString().split("T")[0];
 
             // --- Fetch Project Items ---
             const query = `
-            query ($projectId: ID!) {
-              node(id: $projectId) {
+            query { 
+              node(id: "${PROJECT_ID}") {
                 ... on ProjectV2 {
                   items(first: 100) {
                     nodes {
                       id
-                      content {
-                        ... on Issue {
-                          number
-                          title
-                          repository { name owner { login } }
-                          assignees(first: 10) { nodes { login } }
-                        }
-                      }
-                      fieldValues(first: 20) {
+                      content { ... on Issue { number title repository { name owner { login } } assignees(first:10){ nodes { login } } } }
+                      fieldValues(first:20) {
                         nodes {
                           __typename
-                          ... on ProjectV2ItemFieldDateValue {
-                            date
-                            field { ... on ProjectV2Field { name } }
-                          }
-                          ... on ProjectV2ItemFieldSingleSelectValue {
-                            name
-                            field { ... on ProjectV2SingleSelectField { name } }
-                          }
+                          ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2Field { name } } }
+                          ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2SingleSelectField { name } } }
                         }
                       }
                     }
@@ -61,10 +47,9 @@ jobs:
               }
             }`;
 
-            const result = await github.graphql(query, { projectId: PROJECT_ID });
+            const result = await github.graphql(query);
             const items = result.node.items.nodes;
 
-            // --- Track WIP per assignee ---
             const wipCount = {};
 
             for (const item of items) {
@@ -73,7 +58,6 @@ jobs:
               let endDate = null;
               let status = null;
 
-              // Get field values
               for (const fv of item.fieldValues.nodes) {
                 if (fv.field?.name === "End Date") endDate = fv.date;
                 if (fv.field?.name === "Status") status = fv.name;
@@ -84,31 +68,24 @@ jobs:
               const { owner, name } = item.content.repository;
               const issue_number = item.content.number;
 
-              // --- Compute Days Overdue ---
               const todayObj = new Date(TODAY);
               const endDateObj = endDate ? new Date(endDate) : null;
               const diffDays = endDateObj ? Math.ceil((todayObj - endDateObj)/(1000*60*60*24)) : 0;
 
               // --- Auto-reset Overdue -> On Track ---
               if (status === "Overdue" && endDateObj >= todayObj) {
-                await github.graphql(String.raw`
+                await github.graphql(`
                   mutation {
                     updateProjectV2ItemFieldValue(
-                      input: {
-                        projectId: "${PROJECT_ID}"
-                        itemId: "${item.id}"
-                        fieldId: "${SCHEDULE_STATUS_FIELD_ID}"
-                        value: { singleSelectOptionId: "${ON_TRACK_OPTION_ID}" }
-                      }
-                    ) { projectV2Item { id } }
-                `);
+                      input:{projectId:"${PROJECT_ID}",itemId:"${item.id}",fieldId:"${SCHEDULE_STATUS_FIELD_ID}",value:{singleSelectOptionId:"${ON_TRACK_OPTION_ID}"}}
+                    ){ projectV2Item { id } }
+                  }`);
                 core.info(`✅ Issue #${issue_number} reset to On Track`);
                 continue;
               }
 
               // --- Overdue Check ---
               if (endDateObj && endDateObj < todayObj && status !== "Done") {
-                // Add comment
                 await github.rest.issues.createComment({
                   owner: owner.login,
                   repo: name,
@@ -116,46 +93,29 @@ jobs:
                   body: `⚠️ **This issue is overdue by ${diffDays} days.**`,
                 });
 
-                // Update Status to Overdue
-                await github.graphql(String.raw`
+                await github.graphql(`
                   mutation {
                     updateProjectV2ItemFieldValue(
-                      input: {
-                        projectId: "${PROJECT_ID}"
-                        itemId: "${item.id}"
-                        fieldId: "${SCHEDULE_STATUS_FIELD_ID}"
-                        value: { singleSelectOptionId: "${OVERDUE_OPTION_ID}" }
-                      }
-                    ) { projectV2Item { id } }
-                `);
+                      input:{projectId:"${PROJECT_ID}",itemId:"${item.id}",fieldId:"${SCHEDULE_STATUS_FIELD_ID}",value:{singleSelectOptionId:"${OVERDUE_OPTION_ID}"}}
+                    ){ projectV2Item { id } }
+                  }`);
 
-                // Update Days Overdue number field
-                await github.graphql(String.raw`
+                await github.graphql(`
                   mutation {
                     updateProjectV2ItemFieldValue(
-                      input: {
-                        projectId: "${PROJECT_ID}"
-                        itemId: "${item.id}"
-                        fieldId: "${DAYS_OVERDUE_FIELD_ID}"
-                        value: { number: ${diffDays} }
-                      }
-                    ) { projectV2Item { id } }
-                `);
+                      input:{projectId:"${PROJECT_ID}",itemId:"${item.id}",fieldId:"${DAYS_OVERDUE_FIELD_ID}",value:{number:${diffDays}}}
+                    ){ projectV2Item { id } }
+                  }`);
               }
 
-              // --- Urgent Check (1 day remaining) ---
+              // --- Urgent Check ---
               if (endDateObj && diffDays === -1 && status !== "Done") {
-                await github.graphql(String.raw`
+                await github.graphql(`
                   mutation {
                     updateProjectV2ItemFieldValue(
-                      input: {
-                        projectId: "${PROJECT_ID}"
-                        itemId: "${item.id}"
-                        fieldId: "${SCHEDULE_STATUS_FIELD_ID}"
-                        value: { singleSelectOptionId: "${URGENT_OPTION_ID}" }
-                      }
-                    ) { projectV2Item { id } }
-                `);
+                      input:{projectId:"${PROJECT_ID}",itemId:"${item.id}",fieldId:"${SCHEDULE_STATUS_FIELD_ID}",value:{singleSelectOptionId:"${URGENT_OPTION_ID}"}}
+                    ){ projectV2Item { id } }
+                  }`);
               }
 
               // --- Track WIP per Assignee ---
@@ -167,7 +127,7 @@ jobs:
               }
             }
 
-            // --- Report WIP Overload ---
+            // --- WIP Overload Report ---
             for (const [assignee, count] of Object.entries(wipCount)) {
               if (count > 2) {
                 core.info(`⚠️ WIP overload: ${assignee} has ${count} In Progress issues`);
