@@ -32,33 +32,57 @@
   </section>
 
   <script>
-    fetch("overdue.json")
-      .then(r => r.json())
-      .then(data => {
-        // Pie chart
-        new Chart(document.getElementById("statusChart"), {
-          type: "pie",
-          data: {
-            labels: ["Overdue", "Urgent"],
-            datasets: [{
-              data: [data.overdueCount, data.urgentCount],
-              backgroundColor: ["#e74c3c", "#f1c40f"]
-            }]
-          }
-        });
+  const data = {
+    "overdueCount": 3,
+    "urgentCount": 0,
+    "topOverdue": [
+      {
+        "repo": "potatorepo/leader-system",
+        "number": 2,
+        "title": "[Feature] Setup Repository base",
+        "daysOverdue": 2
+      },
+      {
+        "repo": "potatorepo/leader-system",
+        "number": 11,
+        "title": "[TechDebt] Add geometry unit tests",
+        "daysOverdue": 1
+      },
+      {
+        "repo": "potatorepo/leader-system",
+        "number": 12,
+        "title": "[TechDebt] CI pipeline setup",
+        "daysOverdue": 1
+      }
+    ],
+    "generatedAt": "2026-01-29T06:58:32.285Z"
+  };
 
-        // Table
-        const tbody = document.querySelector("#overdueTable tbody");
-        data.topOverdue.forEach(i => {
-          tbody.innerHTML += `
-            <tr>
-              <td>${i.repo}</td>
-              <td>#${i.number}</td>
-              <td>${i.title}</td>
-              <td>${i.daysOverdue}</td>
-            </tr>`;
-        });
-      });
-  </script>
+  // Pie chart
+  new Chart(document.getElementById("statusChart"), {
+    type: "pie",
+    data: {
+      labels: ["Overdue", "Urgent"],
+      datasets: [{
+        data: [data.overdueCount, data.urgentCount],
+        backgroundColor: ["#e74c3c", "#f1c40f"]
+      }]
+    }
+  });
+
+  // Table
+  const tbody = document.querySelector("#overdueTable tbody");
+  data.topOverdue.forEach(i => {
+    tbody.insertAdjacentHTML("beforeend", `
+      <tr>
+        <td>${i.repo}</td>
+        <td>#${i.number}</td>
+        <td>${i.title}</td>
+        <td>${i.daysOverdue}</td>
+      </tr>
+    `);
+  });
+</script>
+
 </body>
 </html>
