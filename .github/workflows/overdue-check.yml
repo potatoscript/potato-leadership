@@ -19,15 +19,49 @@ jobs:
           script: |
             console.log("⏰ Overdue Issue Checker started at", new Date().toISOString());
 
+            const SCHEDULE_STATUS_FIELD_ID = "PVTSSF_xxxxx";
+            const OVERDUE_OPTION_ID = "opt_overdue";
             const PROJECT_ID = "PVT_kwDODDmwFs4BNqQF";
             const TODAY = new Date().toISOString().split("T")[0];
 
+
+            const fields = await github.graphql(`
+            query ($projectId: ID!) {
+              node(id: $projectId) {
+                ... on ProjectV2 {
+                  fields(first: 50) {
+                    nodes {
+                      __typename
+          
+                      ... on ProjectV2SingleSelectField {
+                        id
+                        name
+                        options {
+                          id
+                          name
+                        }
+                      }
+          
+                      ... on ProjectV2Field {
+                        id
+                        name
+                      }
+                    }
+                  }
+                }
+              }
+            }`, { projectId: PROJECT_ID });
+            
+            console.log("📦 Project Fields:");
+            console.log(JSON.stringify(fields, null, 2));
+          
             const query = `
             query ($projectId: ID!) {
               node(id: $projectId) {
                 ... on ProjectV2 {
                   items(first: 100) {
                     nodes {
+                      id
                       content {
                         ... on Issue {
                           number
