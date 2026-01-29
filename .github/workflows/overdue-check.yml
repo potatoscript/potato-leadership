@@ -119,12 +119,12 @@ jobs:
                 body: "⚠️ **This issue is overdue.** Please update the Status or End Date.",
               });
 
-              await github.rest.issues.addLabels({
-                owner: owner.login,
-                repo: name,
-                issue_number,
-                labels: ["overdue"]
-              });
+              # await github.rest.issues.addLabels({
+              #   owner: owner.login,
+              #   repo: name,
+              #   issue_number,
+              #   labels: ["overdue"]
+              # });
 
               await github.graphql(`
                 mutation ($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
