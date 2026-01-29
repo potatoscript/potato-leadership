@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Project Health Dashboard</title>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>📊 Project Health Dashboard</h1>
+
+  <section>
+    <canvas id="statusChart" width="400" height="400"></canvas>
+  </section>
+
+  <section>
+    <h2>🏆 Top 5 Overdue Issues</h2>
+    <table id="overdueTable">
+      <thead>
+        <tr>
+          <th>Repository</th>
+          <th>Issue</th>
+          <th>Title</th>
+          <th>Days Overdue</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <script>
+    fetch("overdue.json")
+      .then(r => r.json())
+      .then(data => {
+        // Pie chart
+        new Chart(document.getElementById("statusChart"), {
+          type: "pie",
+          data: {
+            labels: ["Overdue", "Urgent"],
+            datasets: [{
+              data: [data.overdueCount, data.urgentCount],
+              backgroundColor: ["#e74c3c", "#f1c40f"]
+            }]
+          }
+        });
+
+        // Table
+        const tbody = document.querySelector("#overdueTable tbody");
+        data.topOverdue.forEach(i => {
+          tbody.innerHTML += `
+            <tr>
+              <td>${i.repo}</td>
+              <td>#${i.number}</td>
+              <td>${i.title}</td>
+              <td>${i.daysOverdue}</td>
+            </tr>`;
+        });
+      });
+  </script>
+</body>
+</html>
