@@ -21,7 +21,7 @@ jobs:
             const PROJECT_ID = "PVT_kwDODDmwFs4BNqQF";
             const SCHEDULE_STATUS_FIELD_ID = "PVTSSF_lADODDmwFs4BNqQFzg8l9Rc";
             const OVERDUE_OPTION_ID = "582af165";
-            const URGENT_OPTION_ID = "NEW_OPTION_ID"; // replace with your real urgent option ID
+            const URGENT_OPTION_ID = "256cf4d4"; // replace with your real urgent option ID
             const TODAY = new Date().toISOString().split("T")[0];
 
             const query = `
