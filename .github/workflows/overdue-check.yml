@@ -4,8 +4,6 @@ on:
   workflow_dispatch:
   schedule:
       - cron: '0 15 * * *' # 15:00 UTC = 00:00 JST
-  # schedule:
-  #   - cron: '0 0 * * *' # daily UTC
 
 jobs:
   check-overdue:
@@ -119,12 +117,12 @@ jobs:
                 body: "⚠️ **This issue is overdue.** Please update the Status or End Date.",
               });
 
-              # await github.rest.issues.addLabels({
-              #   owner: owner.login,
-              #   repo: name,
-              #   issue_number,
-              #   labels: ["overdue"]
-              # });
+              // await github.rest.issues.addLabels({
+              //   owner: owner.login,
+              //   repo: name,
+              //   issue_number,
+              //   labels: ["overdue"]
+              // });
 
               await github.graphql(`
                 mutation ($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
