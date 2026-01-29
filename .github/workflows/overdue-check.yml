@@ -92,13 +92,21 @@ jobs:
                 await github.graphql(`
                   mutation ($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
                     updateProjectV2ItemFieldValue(
-                      input: { projectId: $projectId, itemId: $itemId, fieldId: $fieldId, value: { singleSelectOptionId: $optionId } }
-                    ) { projectV2Item { id } }
-                  }`, {
+                      input: {
+                        projectId: $projectId
+                        itemId: $itemId
+                        fieldId: $fieldId
+                        value: { singleSelectOptionId: $optionId }
+                      }
+                    ) {
+                      projectV2Item { id }
+                    }
+                  }
+                `, {
                   projectId: PROJECT_ID,
                   itemId: item.id,
                   fieldId: SCHEDULE_STATUS_FIELD_ID,
-                  optionId: ON_TRACK_OPTION_ID
+                  optionId: OVERDUE_OPTION_ID,
                 });
                 core.info(`✅ Issue #${issue_number} reset to On Track`);
                 continue;
@@ -121,8 +129,7 @@ jobs:
                   projectId: PROJECT_ID,
                   itemId: item.id,
                   fieldId: SCHEDULE_STATUS_FIELD_ID,
-                  value: parseFloat(diffDays),
-                  optionId: OVERDUE_OPTION_ID
+                  value: parseFloat(diffDays)
                 });
                 // Update Days Overdue number field
                 await github.graphql(`
