@@ -25,7 +25,7 @@ jobs:
 
             core.info("⏰ Overdue Issue Checker started at " + new Date().toISOString());
 
-            // ====== CONFIG ======
+            // ================= CONFIG =================
             const PROJECT_ID = "PVT_kwDODDmwFs4BNqQF";
             const SCHEDULE_STATUS_FIELD_ID = "PVTSSF_lADODDmwFs4BNqQFzg8l9Rc";
 
@@ -34,14 +34,14 @@ jobs:
 
             const TODAY = new Date().toISOString().split("T")[0];
 
-            // ====== DASHBOARD DATA ======
+            // ================= DASHBOARD DATA =================
             let overdueCount = 0;
             let urgentCount = 0;
 
             const overdueItems = [];
             const urgentItems = [];
 
-            // ====== QUERY PROJECT ITEMS ======
+            // ================= QUERY PROJECT ITEMS =================
             const query = `
             query ($projectId: ID!) {
               node(id: $projectId) {
@@ -61,7 +61,6 @@ jobs:
                       }
                       fieldValues(first: 20) {
                         nodes {
-                          __typename
                           ... on ProjectV2ItemFieldDateValue {
                             date
                             field { ... on ProjectV2Field { name } }
@@ -81,8 +80,9 @@ jobs:
             const result = await github.graphql(query, { projectId: PROJECT_ID });
             const items = result.node.items.nodes;
 
-            core.info(`📦 Found ${items.length} items`);
+            core.info(`📦 Found ${items.length} project items`);
 
+            // ================= PROCESS ITEMS =================
             for (const item of items) {
               if (!item.content) continue;
 
@@ -102,11 +102,12 @@ jobs:
 
               const endDateObj = new Date(endDate);
               const todayObj = new Date(TODAY);
+
               const diffDays = Math.ceil(
                 (endDateObj - todayObj) / (1000 * 60 * 60 * 24)
               );
 
-              // Prevent duplicate comments
+              // ================= CHECK EXISTING COMMENTS =================
               const comments = await github.rest.issues.listComments({
                 owner: owner.login,
                 repo: name,
@@ -116,9 +117,8 @@ jobs:
               const alreadyWarned = comments.data.some(c =>
                 c.body.includes("overdue") || c.body.includes("URGENT")
               );
-              if (alreadyWarned) continue;
 
-              // ====== OVERDUE ======
+              // ================= OVERDUE =================
               if (endDate < TODAY) {
                 overdueCount++;
 
@@ -126,17 +126,20 @@ jobs:
                   repo: `${owner.login}/${name}`,
                   number: issue_number,
                   title: item.content.title,
-                  daysOverdue: Math.abs(diffDays)
+                  daysOverdue: Math.abs(diffDays),
                 });
 
-                await github.rest.issues.createComment({
-                  owner: owner.login,
-                  repo: name,
-                  issue_number,
-                  body: "⚠️ **This issue is overdue.** Please update the Status or End Date.",
-                });
+                if (!alreadyWarned) {
+                  await github.rest.issues.createComment({
+                    owner: owner.login,
+                    repo: name,
+                    issue_number,
+                    body: "⚠️ **This issue is overdue.** Please update the Status or End Date.",
+                  });
+                }
 
-                await github.graphql(`
+                await github.graphql(
+                  `
                   mutation ($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
                     updateProjectV2ItemFieldValue(
                       input: {
@@ -147,17 +150,19 @@ jobs:
                       }
                     ) { projectV2Item { id } }
                   }
-                `, {
-                  projectId: PROJECT_ID,
-                  itemId: item.id,
-                  fieldId: SCHEDULE_STATUS_FIELD_ID,
-                  optionId: OVERDUE_OPTION_ID,
-                });
+                  `,
+                  {
+                    projectId: PROJECT_ID,
+                    itemId: item.id,
+                    fieldId: SCHEDULE_STATUS_FIELD_ID,
+                    optionId: OVERDUE_OPTION_ID,
+                  }
+                );
 
                 continue;
               }
 
-              // ====== URGENT ======
+              // ================= URGENT =================
               if (diffDays <= 1) {
                 urgentCount++;
 
@@ -165,17 +170,20 @@ jobs:
                   repo: `${owner.login}/${name}`,
                   number: issue_number,
                   title: item.content.title,
-                  daysLeft: diffDays
+                  daysLeft: diffDays,
                 });
 
-                await github.rest.issues.createComment({
-                  owner: owner.login,
-                  repo: name,
-                  issue_number,
-                  body: `🔥 **URGENT** — only ${diffDays} day(s) left until End Date.`,
-                });
+                if (!alreadyWarned) {
+                  await github.rest.issues.createComment({
+                    owner: owner.login,
+                    repo: name,
+                    issue_number,
+                    body: `🔥 **URGENT** — only ${diffDays} day(s) left until End Date.`,
+                  });
+                }
 
-                await github.graphql(`
+                await github.graphql(
+                  `
                   mutation ($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
                     updateProjectV2ItemFieldValue(
                       input: {
@@ -186,16 +194,18 @@ jobs:
                       }
                     ) { projectV2Item { id } }
                   }
-                `, {
-                  projectId: PROJECT_ID,
-                  itemId: item.id,
-                  fieldId: SCHEDULE_STATUS_FIELD_ID,
-                  optionId: URGENT_OPTION_ID,
-                });
+                  `,
+                  {
+                    projectId: PROJECT_ID,
+                    itemId: item.id,
+                    fieldId: SCHEDULE_STATUS_FIELD_ID,
+                    optionId: URGENT_OPTION_ID,
+                  }
+                );
               }
             }
 
-            // ====== SORT + TOP 5 OVERDUE ======
+            // ================= SORT & DASHBOARD =================
             overdueItems.sort((a, b) => b.daysOverdue - a.daysOverdue);
 
             const dashboardData = {
@@ -203,17 +213,16 @@ jobs:
               urgentCount,
               topOverdue: overdueItems.slice(0, 5),
               urgentItems,
-              generatedAt: new Date().toISOString()
+              generatedAt: new Date().toISOString(),
             };
 
-            // ====== WRITE DASHBOARD FILE ======
             fs.mkdirSync("docs", { recursive: true });
             fs.writeFileSync(
               "docs/overdue.json",
               JSON.stringify(dashboardData, null, 2)
             );
 
-            core.info("📊 Dashboard data written");
+            core.info("📊 Dashboard JSON written successfully");
 
       - name: Commit dashboard data
         run: |
