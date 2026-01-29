@@ -20,3 +20,9 @@ th, td {
 th {
   background: #f4f4f4;
 }
+
+.chart-container {
+  width: 260px;
+  height: 260px;
+  margin: 0 auto 30px auto;
+}
