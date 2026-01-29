@@ -61,15 +61,20 @@
 
   // Pie chart
   new Chart(document.getElementById("statusChart"), {
-    type: "pie",
-    data: {
-      labels: ["Overdue", "Urgent"],
-      datasets: [{
-        data: [data.overdueCount, data.urgentCount],
-        backgroundColor: ["#e74c3c", "#f1c40f"]
-      }]
-    }
-  });
+  type: "pie",
+  data: {
+    labels: ["Overdue", "Urgent"],
+    datasets: [{
+      data: [data.overdueCount, data.urgentCount],
+      backgroundColor: ["#e74c3c", "#f1c40f"]
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false
+  }
+});
+
 
   // Table
   const tbody = document.querySelector("#overdueTable tbody");
