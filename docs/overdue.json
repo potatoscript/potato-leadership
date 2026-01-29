@@ -1,7 +1,14 @@
 {
-  "overdueCount": 0,
+  "overdueCount": 1,
   "urgentCount": 0,
-  "topOverdue": [],
+  "topOverdue": [
+    {
+      "repo": "potatorepo/leader-system",
+      "number": 12,
+      "title": "[TechDebt] CI pipeline setup",
+      "daysOverdue": 1
+    }
+  ],
   "urgentItems": [],
-  "generatedAt": "2026-01-29T07:38:50.532Z"
+  "generatedAt": "2026-01-29T07:40:12.324Z"
 }
