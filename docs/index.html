@@ -1,152 +1,86 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta http-equiv="refresh" content="300">
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Project Health Dashboard</title>
 
-  <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
 
   <style>
-    body {
-      font-family: system-ui, -apple-system, sans-serif;
-      margin: 20px;
-    }
-
-    h1 {
-      text-align: center;
-    }
-
-    /* ===== Layout ===== */
-    .dashboard {
-      max-width: 1100px;
-      margin: auto;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 30px;
-    }
-
-    .chart-wrapper {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-    }
-
-    .chart-container {
-      width: 280px;
-      height: 280px;
-    }
-
-    section {
-      width: 100%;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 10px;
-      font-size: 14px;
-    }
-
-    th, td {
-      padding: 8px;
-      border-bottom: 1px solid #ddd;
-      text-align: left;
-    }
-
-    th {
-      background: #f4f4f4;
-    }
-
-    a {
-      color: #3498db;
-      text-decoration: none;
-    }
-
-    a:hover {
-      text-decoration: underline;
-    }
-
-    /* ===== Mobile ===== */
-    @media (max-width: 768px) {
-      .dashboard {
-        grid-template-columns: 1fr;
-      }
-
-      .chart-container {
-        width: 240px;
-        height: 240px;
-      }
-    }
+    body { font-family: system-ui; margin: 1rem; }
+    section { margin-bottom: 2rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: .5rem; border-bottom: 1px solid #ddd; }
+    th { background: #f5f5f5; text-align: left; }
+    canvas { max-width: 320px; }
+    .flex { display: flex; flex-wrap: wrap; gap: 2rem; }
   </style>
 </head>
-
 <body>
+
 <h1>📊 Project Health Dashboard</h1>
+<p id="generated"></p>
 
-<div class="dashboard">
+<section class="flex">
+  <canvas id="chart"></canvas>
 
-  <!-- Chart -->
-  <div class="chart-wrapper">
-    <div class="chart-container">
-      <canvas id="statusChart"></canvas>
-    </div>
+  <div>
+    <h3>Legend</h3>
+    <p>🔴 Overdue</p>
+    <p>🟡 Urgent</p>
   </div>
+</section>
 
-  <!-- Overdue -->
-  <section>
-    <h2>🏆 Top Overdue Issues</h2>
-    <table id="overdueTable">
-      <thead>
-        <tr>
-          <th>Repository</th>
-          <th>Issue</th>
-          <th>Title</th>
-          <th>Days Overdue</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
-  </section>
+<section>
+  <h2>🏆 Top Overdue</h2>
+  <table id="overdueTable">
+    <thead>
+      <tr><th>Issue</th><th>Title</th><th>Days</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</section>
 
-  <!-- Urgent -->
-  <section>
-    <h2>🔥 Urgent Issues</h2>
-    <table id="urgentTable">
-      <thead>
-        <tr>
-          <th>Repository</th>
-          <th>Issue</th>
-          <th>Title</th>
-          <th>Days Left</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
-  </section>
+<section>
+  <h2>🔥 Urgent</h2>
+  <table id="urgentTable">
+    <thead>
+      <tr><th>Issue</th><th>Title</th><th>Days Left</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</section>
 
-</div>
+<section>
+  <h2>👤 Overloaded Users</h2>
+  <table id="userTable">
+    <thead>
+      <tr><th>User</th><th>Overdue</th><th>Urgent</th><th>Score</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</section>
+
+<section>
+  <h2>⏰ Delay Responsibility</h2>
+  <table id="delayTable">
+    <thead>
+      <tr><th>Issue</th><th>Title</th><th>User</th><th>Days</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</section>
 
 <script>
-/* ===== Helpers ===== */
-function issueUrl(repo, number) {
-  return `https://github.com/${repo}/issues/${number}`;
-}
-
-/* ===== Fetch dashboard data ===== */
 fetch("overdue.json")
-  .then(r => {
-    if (!r.ok) throw new Error("Failed to load overdue.json");
-    return r.json();
-  })
+  .then(r => r.json())
   .then(data => {
+    document.getElementById("generated").textContent =
+      "Generated at " + new Date(data.generatedAt).toLocaleString();
 
-    /* ===== Doughnut Chart ===== */
-    new Chart(document.getElementById("statusChart"), {
+    new Chart(document.getElementById("chart"), {
       type: "doughnut",
-      plugins: [ChartDataLabels],
       data: {
         labels: ["Overdue", "Urgent"],
         datasets: [{
@@ -156,53 +90,30 @@ fetch("overdue.json")
       },
       options: {
         responsive: true,
-        maintainAspectRatio: false,
         plugins: {
-          legend: {
-            position: "right"
-          },
-          datalabels: {
-            color: "#fff",
-            font: { weight: "bold", size: 14 },
-            formatter: (value, ctx) => {
-              const total = ctx.chart.data.datasets[0].data.reduce((a,b)=>a+b,0);
-              return total ? `${Math.round(value / total * 100)}%` : "";
-            }
-          }
+          legend: { display: false }
         }
       }
     });
 
-    /* ===== Overdue Table ===== */
-    const overdueBody = document.querySelector("#overdueTable tbody");
-    data.topOverdue.forEach(i => {
-      overdueBody.insertAdjacentHTML("beforeend", `
-        <tr>
-          <td>${i.repo}</td>
-          <td><a href="${issueUrl(i.repo, i.number)}" target="_blank">#${i.number}</a></td>
-          <td>${i.title}</td>
-          <td>${i.daysOverdue}</td>
-        </tr>
-      `);
-    });
+    const link = i =>
+      `<a href="https://github.com/${i.repo}/issues/${i.number}" target="_blank">#${i.number}</a>`;
 
-    /* ===== Urgent Table ===== */
-    const urgentBody = document.querySelector("#urgentTable tbody");
-    (data.urgentItems || []).forEach(i => {
-      urgentBody.insertAdjacentHTML("beforeend", `
-        <tr>
-          <td>${i.repo}</td>
-          <td><a href="${issueUrl(i.repo, i.number)}" target="_blank">#${i.number}</a></td>
-          <td>${i.title}</td>
-          <td>${i.daysLeft}</td>
-        </tr>
-      `);
-    });
+    data.topOverdue.forEach(i =>
+      overdueTable.insertAdjacentHTML("beforeend",
+        `<tr><td>${link(i)}</td><td>${i.title}</td><td>${i.daysOverdue}</td></tr>`));
 
-  })
-  .catch(err => {
-    console.error(err);
-    alert("Failed to load dashboard data.");
+    data.urgentItems.forEach(i =>
+      urgentTable.insertAdjacentHTML("beforeend",
+        `<tr><td>${link(i)}</td><td>${i.title}</td><td>${i.daysLeft}</td></tr>`));
+
+    data.overloadedUsers.forEach(u =>
+      userTable.insertAdjacentHTML("beforeend",
+        `<tr><td>${u.user}</td><td>${u.overdue}</td><td>${u.urgent}</td><td><b>${u.score}</b></td></tr>`));
+
+    data.delayCauses.forEach(i =>
+      delayTable.insertAdjacentHTML("beforeend",
+        `<tr><td>${link(i)}</td><td>${i.title}</td><td>${i.responsible}</td><td>${i.daysOverdue}</td></tr>`));
   });
 </script>
 
