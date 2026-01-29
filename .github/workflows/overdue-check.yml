@@ -5,6 +5,9 @@ on:
   schedule:
     - cron: '0 15 * * *' # 15:00 UTC = 00:00 JST
 
+permissions:
+  contents: write   # 🔑 REQUIRED to commit dashboard files
+
 jobs:
   check-overdue:
     runs-on: ubuntu-latest
