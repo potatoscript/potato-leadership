@@ -3,7 +3,9 @@ name: Overdue Issue Checker
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 0 * * *' # daily UTC
+      - cron: '0 15 * * *' # 15:00 UTC = 00:00 JST
+  # schedule:
+  #   - cron: '0 0 * * *' # daily UTC
 
 jobs:
   check-overdue:
