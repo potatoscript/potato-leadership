@@ -198,13 +198,13 @@ jobs:
                 ])
               ])
               .addHeading("📈 Visual Overview", 2)
-              .addRaw(`
-\`\`\`mermaid
-pie title Issue Status Breakdown
-  "Overdue" : ${overdueCount}
-  "Urgent" : ${urgentCount}
-\`\`\`
-`)
+              .addRaw(
+            `mermaid
+            pie title Issue Status Breakdown
+              Overdue : ${overdueCount}
+              Urgent : ${urgentCount}
+            `
+              )
               .write();
 
             core.info("✅ Overdue, Urgent & Dashboard completed");
