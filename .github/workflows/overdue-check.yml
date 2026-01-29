@@ -122,4 +122,27 @@ jobs:
                 labels: ["overdue"]
               });
 
+              await github.graphql(`
+                mutation ($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
+                  updateProjectV2ItemFieldValue(
+                    input: {
+                      projectId: $projectId
+                      itemId: $itemId
+                      fieldId: $fieldId
+                      value: { singleSelectOptionId: $optionId }
+                    }
+                  ) {
+                    projectV2Item {
+                      id
+                    }
+                  }
+                }
+              `, {
+                projectId: PROJECT_ID,
+                itemId: item.id,
+                fieldId: SCHEDULE_STATUS_FIELD_ID,
+                optionId: OVERDUE_OPTION_ID,
+              });
+
+
             }
