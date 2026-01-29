@@ -10,11 +10,16 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Overdue, Urgent & Dashboard
         uses: actions/github-script@v7
         with:
           github-token: ${{ secrets.PROJECT_TOKEN }}
           script: |
+            const fs = require("fs");
+
             core.info("⏰ Overdue Issue Checker started at " + new Date().toISOString());
 
             // ====== CONFIG (UNCHANGED) ======
@@ -102,18 +107,19 @@ jobs:
               });
 
               const alreadyWarned = comments.data.some(c =>
-                c.body.includes("This issue is overdue") || c.body.includes("URGENT")
+                c.body.includes("overdue") || c.body.includes("URGENT")
               );
               if (alreadyWarned) continue;
 
               // ====== OVERDUE ======
               if (endDate < TODAY) {
                 overdueCount++;
+
                 overdueItems.push({
                   repo: `${owner.login}/${name}`,
                   number: issue_number,
                   title: item.content.title,
-                  days: Math.abs(diffDays)
+                  daysOverdue: Math.abs(diffDays)
                 });
 
                 await github.rest.issues.createComment({
@@ -175,36 +181,29 @@ jobs:
               }
             }
 
-            // ====== TOP 5 OVERDUE ======
-            overdueItems.sort((a, b) => b.days - a.days);
-            const top5 = overdueItems.slice(0, 5);
+            // ====== SORT + TOP 5 ======
+            overdueItems.sort((a, b) => b.daysOverdue - a.daysOverdue);
 
-            // ====== DASHBOARD OUTPUT ======
-            core.summary
-              .addHeading("📊 Project Health Dashboard", 1)
-              .addTable([
-                ["Metric", "Count"],
-                ["⚠️ Overdue Issues", overdueCount.toString()],
-                ["🔥 Urgent Issues", urgentCount.toString()]
-              ])
-              .addHeading("🏆 Top 5 Overdue Issues", 2)
-              .addTable([
-                ["Repository", "Issue", "Title", "Days Overdue"],
-                ...top5.map(i => [
-                  i.repo,
-                  `#${i.number}`,
-                  i.title,
-                  i.days.toString()
-                ])
-              ])
-              .addHeading("📈 Visual Overview", 2)
-              .addRaw(
-            `mermaid
-            pie title Issue Status Breakdown
-              Overdue : ${overdueCount}
-              Urgent : ${urgentCount}
-            `
-              )
-              .write();
+            const dashboardData = {
+              overdueCount,
+              urgentCount,
+              topOverdue: overdueItems.slice(0, 5),
+              generatedAt: new Date().toISOString()
+            };
 
-            core.info("✅ Overdue, Urgent & Dashboard completed");
+            // ====== WRITE DASHBOARD FILE ======
+            fs.mkdirSync("docs", { recursive: true });
+            fs.writeFileSync(
+              "docs/overdue.json",
+              JSON.stringify(dashboardData, null, 2)
+            );
+
+            core.info("📊 Dashboard data written");
+
+      - name: Commit dashboard data
+        run: |
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add docs/overdue.json
+          git commit -m "chore: update project health dashboard" || echo "No changes"
+          git push
