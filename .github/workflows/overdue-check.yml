@@ -17,38 +17,41 @@ jobs:
           script: |
             core.info("⏰ Workflow started at " + new Date().toISOString());
 
+            // Project & field IDs
             const PROJECT_ID = "PVT_kwDODDmwFs4BNqQF";
-            const STATUS_FIELD_ID = "PVTSSF_lADODDmwFs4BNqQFzg8l9Rc"; // Status field
-            const DAYS_OVERDUE_FIELD_ID = "PVTF_lADODDmwFs4BNqQFzg8prks"; // Replace with real number field ID
-            const OVERDUE_OPTION_ID = "582af165"; // Overdue
-            const URGENT_OPTION_ID = "256cf4d4"; // Urgent
-            const ON_TRACK_OPTION_ID = "02d92cdc"; // On Track
+            const STATUS_FIELD_ID = "PVTSSF_lADODDmwFs4BNqQFzg8l9Rc"; // Status single select
+            const DAYS_OVERDUE_FIELD_ID = "PVTF_lADODDmwFs4BNqQFzg8prks"; // Number field
+            const OVERDUE_OPTION_ID = "582af165";
+            const URGENT_OPTION_ID = "256cf4d4";
+            const ON_TRACK_OPTION_ID = "02d92cdc";
             const TODAY = new Date().toISOString().split("T")[0];
 
+            // Fetch project items
             const result = await github.graphql(`
-            query ($projectId: ID!) {
-              node(id: $projectId) {
-                ... on ProjectV2 {
-                  items(first: 100) {
-                    nodes {
-                      id
-                      content {
-                        ... on Issue {
-                          number
-                          repository { name owner { login } }
-                          assignees(first: 10) { nodes { login } }
-                        }
-                      }
-                      fieldValues(first: 20) {
-                        nodes {
-                          __typename
-                          ... on ProjectV2ItemFieldDateValue {
-                            date
-                            field { ... on ProjectV2Field { name } }
+              query ($projectId: ID!) {
+                node(id: $projectId) {
+                  ... on ProjectV2 {
+                    items(first: 100) {
+                      nodes {
+                        id
+                        content {
+                          ... on Issue {
+                            number
+                            repository { name owner { login } }
+                            assignees(first: 10) { nodes { login } }
                           }
-                          ... on ProjectV2ItemFieldSingleSelectValue {
-                            name
-                            field { ... on ProjectV2SingleSelectField { name } }
+                        }
+                        fieldValues(first: 20) {
+                          nodes {
+                            __typename
+                            ... on ProjectV2ItemFieldDateValue {
+                              date
+                              field { ... on ProjectV2Field { name } }
+                            }
+                            ... on ProjectV2ItemFieldSingleSelectValue {
+                              name
+                              field { ... on ProjectV2SingleSelectField { name } }
+                            }
                           }
                         }
                       }
@@ -56,7 +59,7 @@ jobs:
                   }
                 }
               }
-            }`, { projectId: PROJECT_ID });
+            `, { projectId: PROJECT_ID });
 
             const items = result.node.items.nodes;
             const wipCount = {};
@@ -71,10 +74,11 @@ jobs:
                 if (fv.field?.name === "End Date") endDate = fv.date;
                 if (fv.field?.name === "Status") status = fv.name;
               }
-              if (!status || !endDate) continue;
 
+              if (!status || !endDate) continue;
               const issue_number = item.content.number;
               const { owner, name } = item.content.repository;
+
               const todayObj = new Date(TODAY);
               const endDateObj = new Date(endDate);
               const diffDays = Math.ceil((endDateObj - todayObj)/(1000*60*60*24));
@@ -88,6 +92,7 @@ jobs:
                     ) { projectV2Item { id } }
                   }
                 `, { projectId: PROJECT_ID, itemId: item.id, fieldId: STATUS_FIELD_ID, optionId: ON_TRACK_OPTION_ID });
+                core.info(`✅ Issue #${issue_number} reset to On Track`);
               }
 
               // 2️⃣ Update Days Overdue number field
@@ -99,7 +104,7 @@ jobs:
                   ) { projectV2Item { id } }
                 }`, { projectId: PROJECT_ID, itemId: item.id, fieldId: DAYS_OVERDUE_FIELD_ID, value: overdueDays });
 
-              // 3️⃣ Overdue / Urgent status
+              // 3️⃣ Update Status for Overdue / Urgent
               let optionId = null;
               if (diffDays < 0) optionId = OVERDUE_OPTION_ID;
               else if (diffDays === 0 || diffDays === 1) optionId = URGENT_OPTION_ID;
