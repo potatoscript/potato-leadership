@@ -17,6 +17,8 @@ jobs:
         with:
           github-token: ${{ secrets.PROJECT_TOKEN }}
           script: |
+            console.log("⏰ Overdue Issue Checker started at", new Date().toISOString());
+
             const PROJECT_ID = "PVT_kwDODDmwFs4BNqQF";
             const TODAY = new Date().toISOString().split("T")[0];
 
