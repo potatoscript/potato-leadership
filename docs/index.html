@@ -5,142 +5,224 @@
   <meta charset="UTF-8" />
   <title>Project Health Dashboard</title>
 
-  <!-- Chart.js -->
+  <!-- Chart.js + DataLabels -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
 
   <link rel="stylesheet" href="style.css">
-</head>
-<body>
 
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 20px;
+    }
+
+    h1 {
+      text-align: center;
+    }
+
+    /* ====== LAYOUT ====== */
+    .dashboard {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+      max-width: 1000px;
+      margin: auto;
+    }
+
+    .chart-wrapper {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .chart-container {
+      width: 280px;
+      height: 280px;
+    }
+
+    section {
+      width: 100%;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+
+    th, td {
+      border-bottom: 1px solid #ddd;
+      padding: 8px;
+      text-align: left;
+    }
+
+    th {
+      background: #f4f4f4;
+    }
+
+    a {
+      color: #3498db;
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    /* ====== MOBILE ====== */
+    @media (max-width: 768px) {
+      .dashboard {
+        grid-template-columns: 1fr;
+      }
+
+      .chart-container {
+        width: 240px;
+        height: 240px;
+      }
+    }
+  </style>
+</head>
+
+<body>
   <h1>📊 Project Health Dashboard</h1>
 
-  <!-- ===== STATUS PIE CHART ===== -->
-  <section>
-    <canvas id="statusChart" width="250" height="250"></canvas>
-  </section>
+  <div class="dashboard">
 
-  <!-- ===== OVERDUE TABLE ===== -->
-  <section>
-    <h2>🏆 Top 5 Overdue Issues</h2>
-    <table id="overdueTable">
-      <thead>
-        <tr>
-          <th>Repository</th>
-          <th>Issue</th>
-          <th>Title</th>
-          <th>Days Overdue</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
-  </section>
+    <!-- ====== CHART ====== -->
+    <div class="chart-wrapper">
+      <div class="chart-container">
+        <canvas id="statusChart"></canvas>
+      </div>
+    </div>
 
-  <!-- ===== URGENT TABLE ===== -->
-  <section>
-    <h2>🔥 Urgent Issues (≤ 1 day left)</h2>
-    <table id="urgentTable">
-      <thead>
-        <tr>
-          <th>Repository</th>
-          <th>Issue</th>
-          <th>Title</th>
-          <th>Days Left</th>
-        </tr>
-      </thead>
-      <tbody></tbody>
-    </table>
-  </section>
-
-  <script>
-    // 🔹 Example dashboard data (replace with fetch later)
-    const data = {
-      overdueCount: 3,
-      urgentCount: 1,
-      topOverdue: [
-        {
-          repo: "potatorepo/leader-system",
-          number: 2,
-          title: "[Feature] Setup Repository base",
-          daysOverdue: 2
-        },
-        {
-          repo: "potatorepo/leader-system",
-          number: 11,
-          title: "[TechDebt] Add geometry unit tests",
-          daysOverdue: 1
-        },
-        {
-          repo: "potatorepo/leader-system",
-          number: 12,
-          title: "[TechDebt] CI pipeline setup",
-          daysOverdue: 1
-        }
-      ],
-      urgentItems: [
-        {
-          repo: "potatorepo/leader-system",
-          number: 15,
-          title: "[Bug] Fix deployment failure",
-          daysLeft: 1
-        }
-      ],
-      generatedAt: "2026-01-29T07:19:44.182Z"
-    };
-
-    // ===== PIE CHART =====
-    new Chart(document.getElementById("statusChart"), {
-      type: "pie",
-      data: {
-        labels: ["Overdue", "Urgent"],
-        datasets: [{
-          data: [data.overdueCount, data.urgentCount],
-          backgroundColor: ["#e74c3c", "#f1c40f"]
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false
-      }
-    });
-
-
-    // ===== OVERDUE TABLE =====
-    const overdueBody = document.querySelector("#overdueTable tbody");
-    data.topOverdue.forEach(i => {
-      overdueBody.insertAdjacentHTML("beforeend", `
-        <tr>
-          <td>${i.repo}</td>
-          <td>#${i.number}</td>
-          <td>${i.title}</td>
-          <td>${i.daysOverdue}</td>
-        </tr>
-      `);
-    });
-
-    // ===== URGENT TABLE =====
-    const urgentBody = document.querySelector("#urgentTable tbody");
-
-    if (data.urgentItems.length === 0) {
-      urgentBody.innerHTML = `
-        <tr>
-          <td colspan="4" style="text-align:center; color:#777;">
-            🎉 No urgent issues
-          </td>
-        </tr>
-      `;
-    } else {
-      data.urgentItems.forEach(i => {
-        urgentBody.insertAdjacentHTML("beforeend", `
+    <!-- ====== OVERDUE TABLE ====== -->
+    <section>
+      <h2>🏆 Top Overdue Issues</h2>
+      <table id="overdueTable">
+        <thead>
           <tr>
-            <td>${i.repo}</td>
-            <td>#${i.number}</td>
-            <td>${i.title}</td>
-            <td>${i.daysLeft}</td>
+            <th>Repository</th>
+            <th>Issue</th>
+            <th>Title</th>
+            <th>Days Overdue</th>
           </tr>
-        `);
-      });
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <!-- ====== URGENT TABLE ====== -->
+    <section>
+      <h2>🔥 Urgent Issues</h2>
+      <table id="urgentTable">
+        <thead>
+          <tr>
+            <th>Repository</th>
+            <th>Issue</th>
+            <th>Title</th>
+            <th>Days Left</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+  </div>
+
+<script>
+/* ====== SAMPLE DATA (replace with fetch later) ====== */
+const data = {
+  overdueCount: 3,
+  urgentCount: 1,
+  topOverdue: [
+    {
+      repo: "potatorepo/leader-system",
+      number: 2,
+      title: "[Feature] Setup Repository base",
+      daysOverdue: 2
+    },
+    {
+      repo: "potatorepo/leader-system",
+      number: 11,
+      title: "[TechDebt] Add geometry unit tests",
+      daysOverdue: 1
     }
-  </script>
+  ],
+  urgentItems: [
+    {
+      repo: "potatorepo/leader-system",
+      number: 15,
+      title: "[Bug] Fix dashboard refresh",
+      daysLeft: 1
+    }
+  ]
+};
+
+/* ====== DOUGHNUT CHART ====== */
+new Chart(document.getElementById("statusChart"), {
+  type: "doughnut",
+  plugins: [ChartDataLabels],
+  data: {
+    labels: ["Overdue", "Urgent"],
+    datasets: [{
+      data: [data.overdueCount, data.urgentCount],
+      backgroundColor: ["#e74c3c", "#f1c40f"]
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: "right"
+      },
+      datalabels: {
+        color: "#fff",
+        font: {
+          weight: "bold",
+          size: 14
+        },
+        formatter: (value, ctx) => {
+          const total = ctx.chart.data.datasets[0].data.reduce((a,b)=>a+b,0);
+          return total ? `${Math.round(value / total * 100)}%` : "";
+        }
+      }
+    }
+  }
+});
+
+/* ====== TABLE HELPERS ====== */
+function issueLink(repo, number) {
+  return `https://github.com/${repo}/issues/${number}`;
+}
+
+/* ====== OVERDUE TABLE ====== */
+const overdueBody = document.querySelector("#overdueTable tbody");
+data.topOverdue.forEach(i => {
+  overdueBody.insertAdjacentHTML("beforeend", `
+    <tr>
+      <td>${i.repo}</td>
+      <td><a href="${issueLink(i.repo, i.number)}" target="_blank">#${i.number}</a></td>
+      <td>${i.title}</td>
+      <td>${i.daysOverdue}</td>
+    </tr>
+  `);
+});
+
+/* ====== URGENT TABLE ====== */
+const urgentBody = document.querySelector("#urgentTable tbody");
+data.urgentItems.forEach(i => {
+  urgentBody.insertAdjacentHTML("beforeend", `
+    <tr>
+      <td>${i.repo}</td>
+      <td><a href="${issueLink(i.repo, i.number)}" target="_blank">#${i.number}</a></td>
+      <td>${i.title}</td>
+      <td>${i.daysLeft}</td>
+    </tr>
+  `);
+});
+</script>
 
 </body>
 </html>
