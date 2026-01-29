@@ -15,22 +15,15 @@ jobs:
         with:
           github-token: ${{ secrets.PROJECT_TOKEN }}
           script: |
-            const core = require('@actions/core');
-
+            // ✅ No need to require core, github-script already provides `core` and `github`
             core.info("⏰ Overdue Issue Checker started at " + new Date().toISOString());
 
-            // ----------------------
-            // CONFIG
-            // ----------------------
-            const PROJECT_ID = "PVT_kwDODDmwFs4BNqQF";            // Your ProjectV2 ID
-            const SCHEDULE_STATUS_FIELD_ID = "PVTSSF_lADODDmwFs4BNqQFzg8l9Rc"; // Schedule field ID
-            const OVERDUE_OPTION_ID = "582af165";                 // Overdue option ID
-            const URGENT_OPTION_ID = "256cf4d4";            // Urgent option ID
+            const PROJECT_ID = "PVT_kwDODDmwFs4BNqQF";
+            const SCHEDULE_STATUS_FIELD_ID = "PVTSSF_lADODDmwFs4BNqQFzg8l9Rc";
+            const OVERDUE_OPTION_ID = "582af165";
+            const URGENT_OPTION_ID = "NEW_OPTION_ID"; // replace with your real urgent option ID
             const TODAY = new Date().toISOString().split("T")[0];
 
-            // ----------------------
-            // GraphQL Query: Project Items
-            // ----------------------
             const query = `
             query ($projectId: ID!) {
               node(id: $projectId) {
@@ -51,12 +44,10 @@ jobs:
                       fieldValues(first: 20) {
                         nodes {
                           __typename
-
                           ... on ProjectV2ItemFieldDateValue {
                             date
                             field { ... on ProjectV2Field { name } }
                           }
-
                           ... on ProjectV2ItemFieldSingleSelectValue {
                             name
                             field { ... on ProjectV2SingleSelectField { name } }
@@ -72,11 +63,8 @@ jobs:
             const result = await github.graphql(query, { projectId: PROJECT_ID });
             const items = result.node.items.nodes;
 
-            core.info(`📦 Found ${items.length} items in the project`);
+            core.info(`📦 Found ${items.length} items`);
 
-            // ----------------------
-            // Process each item
-            // ----------------------
             for (const item of items) {
               if (!item.content) continue;
 
@@ -94,13 +82,11 @@ jobs:
               const { owner, name } = item.content.repository;
               const issue_number = item.content.number;
 
-              // Calculate remaining days
               const endDateObj = new Date(endDate);
               const todayObj = new Date(TODAY);
-              const diffTime = endDateObj - todayObj;
-              const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+              const diffDays = Math.ceil((endDateObj - todayObj) / (1000 * 60 * 60 * 24));
 
-              // 🔒 Prevent duplicate comments
+              // Prevent duplicate comments
               const comments = await github.rest.issues.listComments({
                 owner: owner.login,
                 repo: name,
@@ -111,9 +97,6 @@ jobs:
               );
               if (alreadyWarned) continue;
 
-              // ----------------------
-              // Overdue Check
-              // ----------------------
               if (endDate < TODAY) {
                 core.info(`⚠️ Issue #${issue_number} is OVERDUE`);
                 await github.rest.issues.createComment({
@@ -125,15 +108,8 @@ jobs:
                 await github.graphql(`
                   mutation ($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
                     updateProjectV2ItemFieldValue(
-                      input: {
-                        projectId: $projectId
-                        itemId: $itemId
-                        fieldId: $fieldId
-                        value: { singleSelectOptionId: $optionId }
-                      }
-                    ) {
-                      projectV2Item { id }
-                    }
+                      input: { projectId: $projectId, itemId: $itemId, fieldId: $fieldId, value: { singleSelectOptionId: $optionId } }
+                    ) { projectV2Item { id } }
                   }
                 `, {
                   projectId: PROJECT_ID,
@@ -144,9 +120,6 @@ jobs:
                 continue;
               }
 
-              // ----------------------
-              // Urgent Check (1 day remaining)
-              // ----------------------
               if (diffDays <= 1) {
                 core.info(`🔥 Issue #${issue_number} is URGENT (due in ${diffDays} day(s))`);
                 await github.rest.issues.createComment({
@@ -158,15 +131,8 @@ jobs:
                 await github.graphql(`
                   mutation ($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
                     updateProjectV2ItemFieldValue(
-                      input: {
-                        projectId: $projectId
-                        itemId: $itemId
-                        fieldId: $fieldId
-                        value: { singleSelectOptionId: $optionId }
-                      }
-                    ) {
-                      projectV2Item { id }
-                    }
+                      input: { projectId: $projectId, itemId: $itemId, fieldId: $fieldId, value: { singleSelectOptionId: $optionId } }
+                    ) { projectV2Item { id } }
                   }
                 `, {
                   projectId: PROJECT_ID,
