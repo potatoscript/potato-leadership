@@ -34,7 +34,7 @@
 
     .dashboard {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
       gap: 1rem;
     }
 
@@ -51,9 +51,14 @@
       gap: 1.5rem;
     }
 
+    .chart-box {
+      width: 220px;
+      height: 220px;
+    }
+
     canvas {
-      max-width: 220px;
-      max-height: 220px;
+      width: 220px !important;
+      height: 220px !important;
     }
 
     .legend div {
@@ -95,13 +100,17 @@
       text-decoration: none;
     }
 
-    a:hover {
-      text-decoration: underline;
-    }
+    a:hover { text-decoration: underline; }
 
     .score {
       font-weight: bold;
       color: var(--warn);
+    }
+
+    .empty {
+      color: var(--muted);
+      font-style: italic;
+      padding: .5rem 0;
     }
 
     @media (max-width: 600px) {
@@ -124,7 +133,9 @@
   <div class="card">
     <h2>Status Overview</h2>
     <div class="chart-wrap">
-      <canvas id="statusChart"></canvas>
+      <div class="chart-box">
+        <canvas id="statusChart"></canvas>
+      </div>
       <div class="legend">
         <div><span class="dot overdue"></span> Overdue</div>
         <div><span class="dot urgent"></span> Urgent</div>
@@ -137,11 +148,7 @@
     <h2>🏆 Top Overdue Issues</h2>
     <table id="overdueTable">
       <thead>
-        <tr>
-          <th>Issue</th>
-          <th>Title</th>
-          <th>Days</th>
-        </tr>
+        <tr><th>Issue</th><th>Title</th><th>Days</th></tr>
       </thead>
       <tbody></tbody>
     </table>
@@ -152,11 +159,7 @@
     <h2>🔥 Urgent Issues</h2>
     <table id="urgentTable">
       <thead>
-        <tr>
-          <th>Issue</th>
-          <th>Title</th>
-          <th>Days Left</th>
-        </tr>
+        <tr><th>Issue</th><th>Title</th><th>Days Left</th></tr>
       </thead>
       <tbody></tbody>
     </table>
@@ -167,12 +170,7 @@
     <h2>👤 Overloaded Users</h2>
     <table id="userTable">
       <thead>
-        <tr>
-          <th>User</th>
-          <th>Overdue</th>
-          <th>Urgent</th>
-          <th>Score</th>
-        </tr>
+        <tr><th>User</th><th>Overdue</th><th>Urgent</th><th>Score</th></tr>
       </thead>
       <tbody></tbody>
     </table>
@@ -183,12 +181,7 @@
     <h2>⏰ Delay Responsibility</h2>
     <table id="delayTable">
       <thead>
-        <tr>
-          <th>Issue</th>
-          <th>Title</th>
-          <th>User</th>
-          <th>Days</th>
-        </tr>
+        <tr><th>Issue</th><th>Title</th><th>User</th><th>Days</th></tr>
       </thead>
       <tbody></tbody>
     </table>
@@ -200,9 +193,19 @@
 fetch("overdue.json")
   .then(r => r.json())
   .then(data => {
+
     document.getElementById("generatedAt").textContent =
       "Generated at " + new Date(data.generatedAt).toLocaleString();
 
+    const overdueTable = document.querySelector("#overdueTable tbody");
+    const urgentTable  = document.querySelector("#urgentTable tbody");
+    const userTable    = document.querySelector("#userTable tbody");
+    const delayTable   = document.querySelector("#delayTable tbody");
+
+    const issueLink = i =>
+      `<a href="https://github.com/${i.repo}/issues/${i.number}" target="_blank">#${i.number}</a>`;
+
+    // Doughnut with percentage labels
     new Chart(document.getElementById("statusChart"), {
       type: "doughnut",
       data: {
@@ -216,28 +219,46 @@ fetch("overdue.json")
       options: {
         responsive: false,
         cutout: "65%",
-        plugins: { legend: { display: false } }
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => {
+                const total = ctx.dataset.data.reduce((a,b)=>a+b,0);
+                const val = ctx.raw;
+                const pct = total ? Math.round(val / total * 100) : 0;
+                return `${ctx.label}: ${val} (${pct}%)`;
+              }
+            }
+          }
+        }
       }
     });
 
-    const issueLink = i =>
-      `<a href="https://github.com/${i.repo}/issues/${i.number}" target="_blank">#${i.number}</a>`;
+    const fillTable = (items, table, rowFn) => {
+      if (!items || items.length === 0) {
+        table.innerHTML = `<tr><td colspan="4" class="empty">No data</td></tr>`;
+        return;
+      }
+      items.forEach(i => table.insertAdjacentHTML("beforeend", rowFn(i)));
+    };
 
-    data.topOverdue.forEach(i =>
-      overdueTable.insertAdjacentHTML("beforeend",
-        `<tr><td>${issueLink(i)}</td><td>${i.title}</td><td>${i.daysOverdue}</td></tr>`));
+    fillTable(data.topOverdue, overdueTable, i =>
+      `<tr><td>${issueLink(i)}</td><td>${i.title}</td><td>${i.daysOverdue}</td></tr>`);
 
-    data.urgentItems.forEach(i =>
-      urgentTable.insertAdjacentHTML("beforeend",
-        `<tr><td>${issueLink(i)}</td><td>${i.title}</td><td>${i.daysLeft}</td></tr>`));
+    fillTable(data.urgentItems, urgentTable, i =>
+      `<tr><td>${issueLink(i)}</td><td>${i.title}</td><td>${i.daysLeft}</td></tr>`);
 
-    data.overloadedUsers.forEach(u =>
-      userTable.insertAdjacentHTML("beforeend",
-        `<tr><td>${u.user}</td><td>${u.overdue}</td><td>${u.urgent}</td><td class="score">${u.score}</td></tr>`));
+    fillTable(data.overloadedUsers, userTable, u =>
+      `<tr><td>${u.user}</td><td>${u.overdue}</td><td>${u.urgent}</td><td class="score">${u.score}</td></tr>`);
 
-    data.delayCauses.forEach(i =>
-      delayTable.insertAdjacentHTML("beforeend",
-        `<tr><td>${issueLink(i)}</td><td>${i.title}</td><td>${i.responsible}</td><td>${i.daysOverdue}</td></tr>`));
+    fillTable(data.delayCauses, delayTable, i =>
+      `<tr><td>${issueLink(i)}</td><td>${i.title}</td><td>${i.responsible}</td><td>${i.daysOverdue}</td></tr>`);
+
+  })
+  .catch(err => {
+    document.getElementById("generatedAt").textContent = "Failed to load dashboard data";
+    console.error(err);
   });
 </script>
 
