@@ -1,0 +1,58 @@
+name: Overdue Issue Checker
+
+on:
+  workflow_dispatch:
+  schedule:
+      - cron: '0 15 * * *' # 15:00 UTC = 00:00 JST
+  # schedule:
+  #   - cron: '0 0 * * *' # daily UTC
+
+jobs:
+  check-overdue:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check overdue issues in Project
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.PROJECT_TOKEN }}
+          script: |
+            console.log("⏰ Overdue Issue Checker started at", new Date().toISOString());
+
+            const SCHEDULE_STATUS_FIELD_ID = "PVTSSF_xxxxx";
+            const OVERDUE_OPTION_ID = "opt_overdue";
+            const PROJECT_ID = "PVT_kwDODDmwFs4BNqQF";
+            const TODAY = new Date().toISOString().split("T")[0];
+
+
+            const fields = await github.graphql(`
+            query ($projectId: ID!) {
+              node(id: $projectId) {
+                ... on ProjectV2 {
+                  fields(first: 50) {
+                    nodes {
+                      __typename
+          
+                      ... on ProjectV2SingleSelectField {
+                        id
+                        name
+                        options {
+                          id
+                          name
+                        }
+                      }
+          
+                      ... on ProjectV2Field {
+                        id
+                        name
+                      }
+                    }
+                  }
+                }
+              }
+            }`, { projectId: PROJECT_ID });
+            
+            console.log("📦 Project Fields:");
+            console.log(JSON.stringify(fields, null, 2));
+          
+            }
