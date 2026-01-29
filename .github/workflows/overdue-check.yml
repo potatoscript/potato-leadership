@@ -19,7 +19,7 @@ jobs:
 
             const PROJECT_ID = "PVT_kwDODDmwFs4BNqQF";
             const STATUS_FIELD_ID = "PVTSSF_lADODDmwFs4BNqQFzg8l9Rc"; // Status field
-            const DAYS_OVERDUE_FIELD_ID = "PVTF_lADODDmwFs4BNqQF12345"; // Replace with real number field ID
+            const DAYS_OVERDUE_FIELD_ID = "PVTF_lADODDmwFs4BNqQFzg8prks"; // Replace with real number field ID
             const OVERDUE_OPTION_ID = "582af165"; // Overdue
             const URGENT_OPTION_ID = "256cf4d4"; // Urgent
             const ON_TRACK_OPTION_ID = "02d92cdc"; // On Track
