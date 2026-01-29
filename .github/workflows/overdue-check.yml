@@ -1,146 +1,119 @@
-name: Overdue Issue Checker
+name: check-overdue-wip
 
 on:
-  workflow_dispatch:
   schedule:
-    - cron: '0 15 * * *' # 15:00 UTC = 00:00 JST
+    - cron: "0 0 * * *"   # every day UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: read
 
 jobs:
-  check-overdue:
+  overdue-report:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Overdue & Urgent Issue Checker
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Generate overdue summary
         uses: actions/github-script@v7
         with:
-          github-token: ${{ secrets.PROJECT_TOKEN }}
           script: |
-            // ✅ No need to require core, github-script already provides `core` and `github`
-            core.info("⏰ Overdue Issue Checker started at " + new Date().toISOString());
+            const fs = require("fs");
 
-            const PROJECT_ID = "PVT_kwDODDmwFs4BNqQF";
-            const SCHEDULE_STATUS_FIELD_ID = "PVTSSF_lADODDmwFs4BNqQFzg8l9Rc";
-            const OVERDUE_OPTION_ID = "582af165";
-            const URGENT_OPTION_ID = "256cf4d4"; // replace with your real urgent option ID
-            const TODAY = new Date().toISOString().split("T")[0];
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const today = new Date();
 
-            const query = `
-            query ($projectId: ID!) {
-              node(id: $projectId) {
-                ... on ProjectV2 {
-                  items(first: 100) {
-                    nodes {
-                      id
-                      content {
-                        ... on Issue {
-                          number
-                          title
-                          repository {
-                            name
-                            owner { login }
-                          }
-                        }
-                      }
-                      fieldValues(first: 20) {
-                        nodes {
-                          __typename
-                          ... on ProjectV2ItemFieldDateValue {
-                            date
-                            field { ... on ProjectV2Field { name } }
-                          }
-                          ... on ProjectV2ItemFieldSingleSelectValue {
-                            name
-                            field { ... on ProjectV2SingleSelectField { name } }
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
+            function daysBetween(a, b) {
+              return Math.floor((a - b) / (1000 * 60 * 60 * 24));
+            }
+
+            const issues = await github.paginate(
+              github.rest.issues.listForRepo,
+              {
+                owner,
+                repo,
+                state: "open",
+                per_page: 100
               }
-            }`;
+            );
 
-            const result = await github.graphql(query, { projectId: PROJECT_ID });
-            const items = result.node.items.nodes;
+            let overdue = [];
+            let urgent = [];
+            let overdueByAssignee = {};
 
-            core.info(`📦 Found ${items.length} items`);
+            for (const issue of issues) {
+              if (issue.pull_request) continue;
 
-            for (const item of items) {
-              if (!item.content) continue;
+              const labels = issue.labels.map(l => l.name);
+              const assignee = issue.assignee?.login ?? "unassigned";
 
-              let endDate = null;
-              let status = null;
+              // ---- Detect due date ----
+              let dueDate = null;
 
-              for (const fv of item.fieldValues.nodes) {
-                if (fv.field?.name === "End Date") endDate = fv.date;
-                if (fv.field?.name === "Status") status = fv.name;
+              // from body: due: YYYY-MM-DD
+              const match = issue.body?.match(/due:\s*(\d{4}-\d{2}-\d{2})/);
+              if (match) {
+                dueDate = new Date(match[1]);
               }
 
-              if (!endDate || !status) continue;
-              if (status === "Done") continue;
-
-              const { owner, name } = item.content.repository;
-              const issue_number = item.content.number;
-
-              const endDateObj = new Date(endDate);
-              const todayObj = new Date(TODAY);
-              const diffDays = Math.ceil((endDateObj - todayObj) / (1000 * 60 * 60 * 24));
-
-              // Prevent duplicate comments
-              const comments = await github.rest.issues.listComments({
-                owner: owner.login,
-                repo: name,
-                issue_number,
-              });
-              const alreadyWarned = comments.data.some(c => 
-                c.body.includes("This issue is overdue") || c.body.includes("Urgent")
-              );
-              if (alreadyWarned) continue;
-
-              if (endDate < TODAY) {
-                core.info(`⚠️ Issue #${issue_number} is OVERDUE`);
-                await github.rest.issues.createComment({
-                  owner: owner.login,
-                  repo: name,
-                  issue_number,
-                  body: "⚠️ **This issue is overdue.** Please update the Status or End Date.",
-                });
-                await github.graphql(`
-                  mutation ($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
-                    updateProjectV2ItemFieldValue(
-                      input: { projectId: $projectId, itemId: $itemId, fieldId: $fieldId, value: { singleSelectOptionId: $optionId } }
-                    ) { projectV2Item { id } }
-                  }
-                `, {
-                  projectId: PROJECT_ID,
-                  itemId: item.id,
-                  fieldId: SCHEDULE_STATUS_FIELD_ID,
-                  optionId: OVERDUE_OPTION_ID,
-                });
-                continue;
+              // milestone due date
+              if (!dueDate && issue.milestone?.due_on) {
+                dueDate = new Date(issue.milestone.due_on);
               }
 
-              if (diffDays <= 1) {
-                core.info(`🔥 Issue #${issue_number} is URGENT (due in ${diffDays} day(s))`);
-                await github.rest.issues.createComment({
-                  owner: owner.login,
-                  repo: name,
-                  issue_number,
-                  body: `🔥 **This issue is URGENT.** Only ${diffDays} day(s) left until End Date.`,
-                });
-                await github.graphql(`
-                  mutation ($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
-                    updateProjectV2ItemFieldValue(
-                      input: { projectId: $projectId, itemId: $itemId, fieldId: $fieldId, value: { singleSelectOptionId: $optionId } }
-                    ) { projectV2Item { id } }
-                  }
-                `, {
-                  projectId: PROJECT_ID,
-                  itemId: item.id,
-                  fieldId: SCHEDULE_STATUS_FIELD_ID,
-                  optionId: URGENT_OPTION_ID,
-                });
+              if (dueDate && dueDate < today) {
+                const days = daysBetween(today, dueDate);
+                overdue.push({ issue, assignee, days });
+
+                overdueByAssignee[assignee] =
+                  (overdueByAssignee[assignee] || 0) + 1;
+              }
+
+              if (labels.includes("urgent")) {
+                urgent.push(issue);
               }
             }
 
-            core.info("✅ Overdue & Urgent check completed");
+            overdue.sort((a, b) => b.days - a.days);
+            const top5 = overdue.slice(0, 5);
+
+            // ---- Build Markdown ----
+            let md = `# 📊 Overdue & Urgent Summary (${today.toISOString().split("T")[0]})\n\n`;
+
+            md += `## 🔴 Overdue Issues\n`;
+            md += `Total overdue: **${overdue.length}**\n\n`;
+
+            md += `### Top 5 Overdue\n`;
+            md += `| Issue | Assignee | Days overdue |\n`;
+            md += `|------|----------|--------------|\n`;
+
+            for (const o of top5) {
+              md += `| #${o.issue.number} ${o.issue.title} | @${o.assignee} | ${o.days} |\n`;
+            }
+
+            md += `\n## ⚠️ Urgent Issues\n`;
+            md += `Total urgent: **${urgent.length}**\n\n`;
+
+            md += `## 👤 Overdue by Assignee\n`;
+            for (const [name, count] of Object.entries(overdueByAssignee)) {
+              md += `- ${name}: ${count}\n`;
+            }
+
+            fs.writeFileSync("OVERDUE_SUMMARY.md", md);
+
+            core.summary
+              .addHeading("📊 Overdue Summary")
+              .addRaw(md)
+              .write();
+
+      - name: Commit summary
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+          git add OVERDUE_SUMMARY.md
+          git commit -m "chore: update overdue summary" || echo "No changes"
+          git push
