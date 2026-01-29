@@ -1,4 +1,4 @@
-name: Overdue Issue Checker
+name: Checker Id Code
 
 on:
   workflow_dispatch:
