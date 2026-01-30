@@ -288,7 +288,7 @@ A smart factory integrates **cyber-physical systems** (CPS), which means machine
 * Lower operational costs over time.
 * Better decision-making through real-time data insights.
 
-## C. **Technologies Involved**
+## D. **Technologies Involved**
 
 * Industrial IoT (IIoT)
 * Artificial Intelligence and Machine Learning
